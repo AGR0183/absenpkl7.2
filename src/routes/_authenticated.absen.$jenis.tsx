@@ -4,7 +4,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { getCurrentPosition, reverseGeocode } from "@/lib/geo";
 import { composePhoto } from "@/lib/photo-overlay";
-import { compressAttendancePhoto } from "@/lib/image-compress";
+import { compressAttendancePhoto, prepareStorageImage } from "@/lib/image-compress";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Camera, RotateCcw, Check, Share2, ArrowLeft, SwitchCamera, Loader2 } from "lucide-react";
@@ -227,10 +227,15 @@ function AbsenPage() {
       setFinalUrl(localUrl);
 
       // Upload (satu file final saja)
-      const path = `${user.id}/${Date.now()}-${jenis}.jpg`;
+      const prepared = await prepareStorageImage(composed);
+      const path = `${user.id}/${Date.now()}-${jenis}.${prepared.extension}`;
       const { error: upErr } = await supabase.storage
         .from("attendance-photos")
-        .upload(path, composed, { contentType: "image/jpeg", upsert: false });
+        .upload(path, prepared.blob, {
+          cacheControl: "2592000",
+          contentType: prepared.contentType,
+          upsert: false,
+        });
       if (upErr) throw upErr;
 
       const { error: insErr } = await supabase.from("attendance").insert({

@@ -47,6 +47,51 @@ function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality: number):
   );
 }
 
+export type PreparedStorageFile = {
+  blob: Blob;
+  contentType: string;
+  extension: string;
+};
+
+/** Convert browser image uploads to WebP (max width 1200px, quality 80%). */
+export async function prepareStorageImage(input: File | Blob): Promise<PreparedStorageFile> {
+  const originalName = typeof File !== "undefined" && input instanceof File ? input.name : "upload";
+  const originalExtension = originalName.includes(".")
+    ? originalName.split(".").pop()!.toLowerCase()
+    : "bin";
+  const originalType = input.type || "application/octet-stream";
+  if (!input.type.startsWith("image/")) {
+    return { blob: input, contentType: originalType, extension: originalExtension };
+  }
+
+  try {
+    const image = await loadImage(input);
+    const width = "width" in image ? image.width : 0;
+    const height = "height" in image ? image.height : 0;
+    if (!width || !height) return { blob: input, contentType: originalType, extension: originalExtension };
+
+    const scale = Math.min(1, 1200 / width);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
+    const context = canvas.getContext("2d");
+    if (!context) return { blob: input, contentType: originalType, extension: originalExtension };
+    context.imageSmoothingQuality = "high";
+    context.drawImage(image as CanvasImageSource, 0, 0, canvas.width, canvas.height);
+    if ("close" in image && typeof image.close === "function") image.close();
+
+    const webp = await canvasToBlob(canvas, "image/webp", 0.8);
+    // Some browsers may not support WebP encoding and return PNG instead.
+    if (webp.type !== "image/webp") {
+      return { blob: input, contentType: originalType, extension: originalExtension };
+    }
+    return { blob: webp, contentType: "image/webp", extension: "webp" };
+  } catch {
+    // Keep uploads working if a browser cannot decode or encode the image.
+    return { blob: input, contentType: originalType, extension: originalExtension };
+  }
+}
+
 /**
  * Membaca file kamera, mengecilkan resolusi, lalu mengompresi sampai
  * mendekati target ukuran. Mengembalikan satu file final siap unggah.

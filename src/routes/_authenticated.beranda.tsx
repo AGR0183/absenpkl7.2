@@ -18,6 +18,7 @@ import { copyTextSafely, sharePhotoToWhatsApp } from "@/lib/whatsapp";
 import { PengaturanKerjaCard } from "@/components/pengaturan-kerja-card";
 import { PengaturanLiburCard } from "@/components/pengaturan-libur-card";
 import { NotifikasiHpCard } from "@/components/notifikasi-hp-card";
+import { prepareStorageImage } from "@/lib/image-compress";
 
 import logo from "@/assets/logo-smkn2.png";
 
@@ -81,11 +82,15 @@ function BerandaPage() {
     if (!user) return;
     setUploading(jenis);
     try {
-      const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
-      const path = `${user.id}/${Date.now()}-${jenis}.${ext}`;
+      const prepared = await prepareStorageImage(file);
+      const path = `${user.id}/${Date.now()}-${jenis}.${prepared.extension}`;
       const { error: upErr } = await supabase.storage
         .from("attendance-photos")
-        .upload(path, file, { contentType: file.type || "image/jpeg", upsert: false });
+        .upload(path, prepared.blob, {
+          cacheControl: "2592000",
+          contentType: prepared.contentType,
+          upsert: false,
+        });
       if (upErr) throw upErr;
       const { error: insErr } = await supabase.from("attendance").insert({
         user_id: user.id,
