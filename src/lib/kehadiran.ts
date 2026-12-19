@@ -1,4 +1,5 @@
 import { SOFT_HOLIDAYS } from "@/lib/holidays";
+import { todayISO } from "@/lib/format";
 
 export type AttRow = { jenis: string; tanggal: string };
 
@@ -106,6 +107,32 @@ export function hitungKehadiran(
   }
   let hadir = 0;
   let totalHari = 0;
+
+  if (isLibur) {
+    const dates = [...byDate.keys()].filter((tanggal) => !!tanggal).sort();
+    const start = dates[0];
+    const end = todayISO();
+    if (start && start <= end) {
+      const d = new Date(`${start}T00:00:00Z`);
+      const endD = new Date(`${end}T00:00:00Z`);
+      while (d <= endD) {
+        const ymd = d.toISOString().slice(0, 10);
+        if (!isLibur(ymd)) {
+          totalHari++;
+          const set = byDate.get(ymd);
+          if (set && !hasWarning(set)) {
+            if (set.has("masuk") && set.has("pulang")) hadir += 1;
+            else if (set.has("masuk")) hadir += 0.5;
+            else if (set.has("pulang")) hadir += 0.5;
+          }
+        }
+        d.setUTCDate(d.getUTCDate() + 1);
+      }
+      const persen = totalHari > 0 ? (hadir / totalHari) * 100 : 0;
+      return { hadir, totalHari, persen };
+    }
+  }
+
   for (const set of byDate.values()) {
     totalHari++;
     // Peringatan/SP selalu bernilai 0 hadir meskipun ada jenis lain pada hari yang sama.

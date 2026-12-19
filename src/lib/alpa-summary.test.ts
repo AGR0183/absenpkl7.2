@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildAlpaRows, fetchAllPaged, groupByUser, PAGE_SIZE } from "@/lib/alpa-summary";
 import type { AttendanceRow, SiswaProfile } from "@/lib/alpa-summary";
 import { hitungAlpa, hitungKehadiran } from "@/lib/kehadiran";
+import { todayISO } from "@/lib/format";
 
 const HARI_GLOBAL = [1, 2, 3, 4, 5, 6]; // Senin–Sabtu
 const noop = (raw: string | null | undefined) => (raw ? String(raw) : null);
@@ -206,6 +207,27 @@ describe("groupByUser", () => {
 });
 
 describe("status peringatan dan SP", () => {
+  it("mengikutkan hari kerja tanpa catatan dalam penyebut kehadiran", () => {
+    const end = todayISO();
+    const endDate = new Date(`${end}T00:00:00Z`);
+    const startDate = new Date(endDate);
+    startDate.setUTCDate(startDate.getUTCDate() - 2);
+    const middleDate = new Date(endDate);
+    middleDate.setUTCDate(middleDate.getUTCDate() - 1);
+    const start = startDate.toISOString().slice(0, 10);
+    const middle = middleDate.toISOString().slice(0, 10);
+    const result = hitungKehadiran([
+      { jenis: "masuk", tanggal: start },
+      { jenis: "pulang", tanggal: start },
+      { jenis: "masuk", tanggal: end },
+      { jenis: "pulang", tanggal: end },
+    ], () => false);
+    expect(result.totalHari).toBe(3);
+    expect(result.hadir).toBe(2);
+    expect(result.persen).toBeCloseTo(66.666, 2);
+    expect(middle).not.toBe(start);
+  });
+
   it("menghitung hanya-masuk dan hanya-pulang masing-masing setengah hari", () => {
     expect(hitungKehadiran([
       { jenis: "masuk", tanggal: "2026-08-18" },
