@@ -3,8 +3,8 @@ import { useServerFn } from "@tanstack/react-start";
 import JSZip from "jszip";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Download, Trash2, Images, FileSpreadsheet } from "lucide-react";
-import { exportAllData, listAllPhotos, deleteAllPhotos } from "@/lib/backup.functions";
+import { Download, Trash2, Images, FileSpreadsheet, CalendarOff } from "lucide-react";
+import { exportAllData, exportHolidaySummary, listAllPhotos, deleteAllPhotos } from "@/lib/backup.functions";
 import { AttendanceImportCard } from "@/components/admin/attendance-import-card";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -22,6 +22,7 @@ function saveBlob(blob: Blob, filename: string) {
 
 export function BackupCard() {
   const callExport = useServerFn(exportAllData);
+  const callHolidayExport = useServerFn(exportHolidaySummary);
   const callPhotos = useServerFn(listAllPhotos);
   const callDeletePhotos = useServerFn(deleteAllPhotos);
   const [busy, setBusy] = useState<string | null>(null);
@@ -38,6 +39,19 @@ export function BackupCard() {
       toast.success(`Data diunduh (${res.total} baris)`);
     } catch (e: any) {
       toast.error("Gagal mengunduh data", { description: e?.message });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleHolidayData = async () => {
+    setBusy("libur");
+    try {
+      const res = await callHolidayExport({});
+      saveBlob(new Blob(["\uFEFF" + res.csv], { type: "text/csv;charset=utf-8" }), `rekap-libur-${today}.csv`);
+      toast.success(`Rekap libur diunduh (${res.total} entri)`);
+    } catch (e: any) {
+      toast.error("Gagal mengunduh rekap libur", { description: e?.message });
     } finally {
       setBusy(null);
     }
@@ -109,6 +123,10 @@ export function BackupCard() {
         <Button type="button" size="sm" disabled={!!busy} onClick={handleData} className="gap-2">
           <FileSpreadsheet className="w-4 h-4" />
           {busy === "data" ? "Menyiapkan…" : "Download Semua Data (CSV)"}
+        </Button>
+        <Button type="button" size="sm" variant="outline" disabled={!!busy} onClick={handleHolidayData} className="gap-2">
+          <CalendarOff className="w-4 h-4" />
+          {busy === "libur" ? "Menyiapkan…" : "Download Rekap Libur (CSV)"}
         </Button>
         <Button type="button" size="sm" variant="secondary" disabled={!!busy} onClick={handlePhotos} className="gap-2">
           <Images className="w-4 h-4" />

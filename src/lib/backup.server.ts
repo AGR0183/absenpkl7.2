@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import { HOLIDAYS } from "@/lib/holidays";
 
 const BUCKET = "attendance-photos";
 
@@ -47,6 +48,21 @@ export async function fetchProfileMap() {
   const map: Record<string, any> = {};
   for (const p of data ?? []) map[p.id] = p;
   return map;
+}
+
+export async function fetchHolidayOverrides() {
+  const { data, error } = await supabaseAdmin
+    .from("wa_schedule_overrides" as any)
+    .select("siswa_user_id,tanggal_libur");
+  if (error) throw new Error(error.message);
+  return {
+    overrides: ((data ?? []) as any[])
+      .map((row) => ({
+        siswa_user_id: row.siswa_user_id as string,
+        tanggal_libur: ((row.tanggal_libur ?? []) as string[]),
+      })),
+    nationalHolidays: HOLIDAYS,
+  };
 }
 
 export function csvEscape(v: unknown) {
