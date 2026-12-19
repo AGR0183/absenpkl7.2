@@ -112,6 +112,7 @@ export function hitungKehadiran(
     if (hasWarning(set)) continue;
     if (set.has("masuk") && set.has("pulang")) hadir += 1;
     else if (set.has("masuk")) hadir += 0.5;
+    else if (set.has("pulang")) hadir += 0.5;
   }
   const persen = totalHari > 0 ? (hadir / totalHari) * 100 : 0;
   return { hadir, totalHari, persen };

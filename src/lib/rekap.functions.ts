@@ -11,7 +11,7 @@ export const getRekap = createServerFn({ method: "GET" })
     return data;
   })
   .handler(async ({ data }) => {
-    const [{ data: profile }, { data: siswa }, { data: attendance }] = await Promise.all([
+    const [{ data: profile }, { data: siswa }] = await Promise.all([
       supabaseAdmin
         .from("profiles")
         .select("id,nama_siswa,kelas,tempat_magang,no_hp_siswa,no_hp_ortu,no_hp_guru,no_hp_dudi,pin_ortu")
@@ -22,13 +22,20 @@ export const getRekap = createServerFn({ method: "GET" })
         .select("pin,nama_lengkap,nisn,kelas,tempat_pkl,user_id")
         .eq("user_id", data.userId)
         .maybeSingle(),
-      supabaseAdmin
+    ]);
+    const attendance: any[] = [];
+    const pageSize = 1000;
+    for (let page = 0; page < 60; page++) {
+      const { data: rows, error } = await supabaseAdmin
         .from("attendance")
         .select("id,jenis,tanggal,waktu,nama_lokasi,photo_url")
         .eq("user_id", data.userId)
         .order("waktu", { ascending: false })
-        .limit(500),
-    ]);
+        .range(page * pageSize, page * pageSize + pageSize - 1);
+      if (error) throw new Error(error.message);
+      attendance.push(...(rows ?? []));
+      if (!rows || rows.length < pageSize) break;
+    }
     if (!profile) throw new Error("Siswa tidak ditemukan");
     const [{ data: ovr }, { data: setting }] = await Promise.all([
       supabaseAdmin

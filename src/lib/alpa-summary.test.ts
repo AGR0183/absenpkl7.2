@@ -206,6 +206,17 @@ describe("groupByUser", () => {
 });
 
 describe("status peringatan dan SP", () => {
+  it("menghitung hanya-masuk dan hanya-pulang masing-masing setengah hari", () => {
+    expect(hitungKehadiran([
+      { jenis: "masuk", tanggal: "2026-08-18" },
+      { jenis: "pulang", tanggal: "2026-08-19" },
+    ])).toEqual({
+      hadir: 1,
+      totalHari: 2,
+      persen: 50,
+    });
+  });
+
   it.each(["peringatan", "sp1", "sp2", "sp3"])(
     "%s dihitung 1 hari ALPA dan menurunkan persentase kehadiran",
     (jenis) => {
