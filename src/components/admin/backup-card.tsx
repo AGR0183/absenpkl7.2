@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import JSZip from "jszip";
+import * as XLSX from "xlsx";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Download, Trash2, Images, FileSpreadsheet, CalendarOff } from "lucide-react";
-import { exportAllData, exportHolidaySummary, listAllPhotos, deleteAllPhotos } from "@/lib/backup.functions";
+import { Download, Trash2, Images, FileSpreadsheet } from "lucide-react";
+import { exportAllData, listAllPhotos, deleteAllPhotos } from "@/lib/backup.functions";
 import { AttendanceImportCard } from "@/components/admin/attendance-import-card";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -22,7 +23,6 @@ function saveBlob(blob: Blob, filename: string) {
 
 export function BackupCard() {
   const callExport = useServerFn(exportAllData);
-  const callHolidayExport = useServerFn(exportHolidaySummary);
   const callPhotos = useServerFn(listAllPhotos);
   const callDeletePhotos = useServerFn(deleteAllPhotos);
   const [busy, setBusy] = useState<string | null>(null);
@@ -35,23 +35,17 @@ export function BackupCard() {
     setBusy("data");
     try {
       const res = await callExport({});
-      saveBlob(new Blob(["\uFEFF" + res.csv], { type: "text/csv;charset=utf-8" }), `data-absen-${today}.csv`);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(res.attendance), "Data Absensi");
+      XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(res.holidays), "Rekap Libur");
+      const buffer = XLSX.write(workbook, { type: "array", bookType: "xlsx" }) as ArrayBuffer;
+      saveBlob(
+        new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+        `data-absen-${today}.xlsx`,
+      );
       toast.success(`Data diunduh (${res.total} baris)`);
     } catch (e: any) {
       toast.error("Gagal mengunduh data", { description: e?.message });
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const handleHolidayData = async () => {
-    setBusy("libur");
-    try {
-      const res = await callHolidayExport({});
-      saveBlob(new Blob(["\uFEFF" + res.csv], { type: "text/csv;charset=utf-8" }), `rekap-libur-${today}.csv`);
-      toast.success(`Rekap libur diunduh (${res.total} entri)`);
-    } catch (e: any) {
-      toast.error("Gagal mengunduh rekap libur", { description: e?.message });
     } finally {
       setBusy(null);
     }
@@ -114,7 +108,7 @@ export function BackupCard() {
         <h2 className="font-bold text-sm">Cadangkan &amp; Bersihkan Data</h2>
       </div>
       <p className="text-[11px] text-muted-foreground mb-3">
-        Unduh seluruh data absen (CSV) dan seluruh foto absen (ZIP), atau hapus semua foto absen dari penyimpanan.
+        Unduh seluruh data absen dan rekap libur dalam satu file Excel, serta seluruh foto absen (ZIP), atau hapus semua foto absen.
       </p>
       <div className="mb-4">
         <AttendanceImportCard />
@@ -122,11 +116,7 @@ export function BackupCard() {
       <div className="grid gap-2">
         <Button type="button" size="sm" disabled={!!busy} onClick={handleData} className="gap-2">
           <FileSpreadsheet className="w-4 h-4" />
-          {busy === "data" ? "Menyiapkan…" : "Download Semua Data (CSV)"}
-        </Button>
-        <Button type="button" size="sm" variant="outline" disabled={!!busy} onClick={handleHolidayData} className="gap-2">
-          <CalendarOff className="w-4 h-4" />
-          {busy === "libur" ? "Menyiapkan…" : "Download Rekap Libur (CSV)"}
+          {busy === "data" ? "Menyiapkan…" : "Download Semua Data (Excel)"}
         </Button>
         <Button type="button" size="sm" variant="secondary" disabled={!!busy} onClick={handlePhotos} className="gap-2">
           <Images className="w-4 h-4" />

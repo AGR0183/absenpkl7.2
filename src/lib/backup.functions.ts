@@ -8,67 +8,55 @@ export const exportAllData = createServerFn({ method: "GET" })
       assertAdminRole,
       fetchAllRows,
       fetchProfileMap,
-      csvEscape,
-    } = await import("./backup.server");
-    await assertAdminRole(context.supabase, context.userId);
-    const [rows, profiles] = await Promise.all([fetchAllRows(), fetchProfileMap()]);
-    const header = [
-      "nama_siswa","kelas","tempat_magang","no_hp_siswa","no_hp_ortu","no_hp_guru","no_hp_dudi",
-      "jenis","tanggal","waktu","nama_lokasi","latitude","longitude","ada_foto",
-    ];
-    const lines = [header.join(",")];
-    for (const r of rows) {
-      const p = profiles[r.user_id] ?? {};
-      lines.push([
-        p.nama_siswa, p.kelas, p.tempat_magang, p.no_hp_siswa, p.no_hp_ortu, p.no_hp_guru, p.no_hp_dudi,
-        r.jenis, r.tanggal, r.waktu, r.nama_lokasi, r.latitude, r.longitude, r.photo_url ? "ya" : "tidak",
-      ].map(csvEscape).join(","));
-    }
-    return { csv: lines.join("\n"), total: rows.length };
-  });
-
-export const exportHolidaySummary = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const {
-      assertAdminRole,
-      fetchProfileMap,
       fetchHolidayOverrides,
-      csvEscape,
     } = await import("./backup.server");
     await assertAdminRole(context.supabase, context.userId);
-    const [profiles, holidayData] = await Promise.all([
+    const [rows, profiles, holidayData] = await Promise.all([
+      fetchAllRows(),
       fetchProfileMap(),
       fetchHolidayOverrides(),
     ]);
-    const header = ["user_id", "nama_siswa", "kelas", "tanggal", "jenis_libur", "sumber"];
-    const lines = [header.join(",")];
-
-    for (const tanggal of holidayData.nationalHolidays) {
-      lines.push([
-        "", "Seluruh siswa", "", tanggal, "Libur nasional", "Sistem",
-      ].map(csvEscape).join(","));
-    }
-
+    const attendance = rows.map((r) => {
+      const p = profiles[r.user_id] ?? {};
+      return {
+        nama_siswa: p.nama_siswa ?? "",
+        kelas: p.kelas ?? "",
+        tempat_magang: p.tempat_magang ?? "",
+        no_hp_siswa: p.no_hp_siswa ?? "",
+        no_hp_ortu: p.no_hp_ortu ?? "",
+        no_hp_guru: p.no_hp_guru ?? "",
+        no_hp_dudi: p.no_hp_dudi ?? "",
+        jenis: r.jenis,
+        tanggal: r.tanggal,
+        waktu: r.waktu,
+        nama_lokasi: r.nama_lokasi,
+        latitude: r.latitude,
+        longitude: r.longitude,
+        ada_foto: r.photo_url ? "ya" : "tidak",
+      };
+    });
+    const holidays = holidayData.nationalHolidays.map((tanggal) => ({
+      user_id: "",
+      nama_siswa: "Seluruh siswa",
+      kelas: "",
+      tanggal,
+      jenis_libur: "Libur nasional",
+      sumber: "Sistem",
+    }));
     for (const override of holidayData.overrides) {
       const p = profiles[override.siswa_user_id] ?? {};
       for (const tanggal of override.tanggal_libur) {
-        lines.push([
-          override.siswa_user_id,
-          p.nama_siswa ?? "-",
-          p.kelas ?? "",
+        holidays.push({
+          user_id: override.siswa_user_id,
+          nama_siswa: p.nama_siswa ?? "-",
+          kelas: p.kelas ?? "",
           tanggal,
-          "Libur siswa/kantor",
-          "Pengaturan libur",
-        ].map(csvEscape).join(","));
+          jenis_libur: "Libur siswa/kantor",
+          sumber: "Pengaturan libur",
+        });
       }
     }
-
-    return {
-      csv: lines.join("\n"),
-      total: holidayData.nationalHolidays.length +
-        holidayData.overrides.reduce((sum, row) => sum + row.tanggal_libur.length, 0),
-    };
+    return { attendance, holidays, total: rows.length };
   });
 
 export const listAllPhotos = createServerFn({ method: "GET" })
