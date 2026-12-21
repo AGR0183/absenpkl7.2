@@ -7,7 +7,7 @@ import { composePhoto } from "@/lib/photo-overlay";
 import { compressAttendancePhoto, prepareStorageImage } from "@/lib/image-compress";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { Camera, RotateCcw, Check, Share2, ArrowLeft, SwitchCamera, Loader2 } from "lucide-react";
+import { Camera, RotateCcw, Check, Share2, ArrowLeft, SwitchCamera } from "lucide-react";
 import { copyTextSafely, sharePhotoToWhatsApp } from "@/lib/whatsapp";
 import { bolehAbsenPulang, labelJamPulang } from "@/lib/jam-pulang";
 
@@ -87,11 +87,11 @@ function AbsenPage() {
   // GPS
   useEffect(() => {
     getCurrentPosition()
-      .then(async (p) => {
+      .then((p) => {
         setPos({ lat: p.lat, lng: p.lng });
-        const name = await reverseGeocode(p.lat, p.lng);
-        setNamaLokasi(name);
+        setNamaLokasi("Mencari nama lokasi…");
         setGpsReady(true);
+        reverseGeocode(p.lat, p.lng).then((name) => setNamaLokasi(name));
       })
       .catch((e) => {
         toast.warning("GPS tidak tersedia", {
@@ -419,25 +419,19 @@ function AbsenPage() {
           ) : cameraError ? (
             <Button
               onClick={() => fileInputRef.current?.click()}
-              disabled={!gpsReady}
               className="flex-1 h-14 gap-2 bg-primary"
             >
-              <Camera className="w-5 h-5" /> {gpsReady ? "Ambil Foto (Kamera HP)" : "Menunggu GPS…"}
+              <Camera className="w-5 h-5" /> Ambil Foto (Kamera HP)
             </Button>
           ) : (
             <>
               <div className="w-12" />
               <button
                 onClick={takePhoto}
-                disabled={!gpsReady}
-                className="w-20 h-20 rounded-full border-4 border-white bg-white/20 flex items-center justify-center disabled:opacity-40"
-                aria-label={gpsReady ? "Ambil foto" : "Menunggu GPS"}
+                className="w-20 h-20 rounded-full border-4 border-white bg-white/20 flex items-center justify-center"
+                aria-label="Ambil foto"
               >
-                {gpsReady ? (
-                  <Camera className="w-10 h-10" />
-                ) : (
-                  <Loader2 className="w-10 h-10 animate-spin" />
-                )}
+                <Camera className="w-10 h-10" />
               </button>
               <button
                 onClick={() => setFacing((f) => (f === "environment" ? "user" : "environment"))}
